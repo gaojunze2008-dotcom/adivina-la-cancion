@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Adivina la canción</title>
+<style>
+:root{color-scheme:light;--bg:#ff4f8b;--ink:#2b0a1e;--sol:#ffe14d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:600 17px/1.45 "Avenir Next",Nunito,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+main{width:min(100% - 32px,620px);margin:auto;padding:20px 0 36px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:4px 16px;flex-wrap:wrap}
+h1{font-size:clamp(26px,7vw,38px);line-height:1.05;font-weight:900;margin:0;letter-spacing:-.02em}
+header b{font-size:22px;font-variant-numeric:tabular-nums}
+.deck{position:relative;width:min(290px,70vw);aspect-ratio:1;margin:22px auto 16px}
+#disc{width:100%;height:100%;border-radius:50%;background:repeating-radial-gradient(circle,#1c1420 0 3px,#30243a 4px 5px);box-shadow:0 12px 0 #c02a62;display:grid;place-items:center}
+#disc.on{animation:g 2.4s linear infinite}@keyframes g{to{transform:rotate(1turn)}}
+#label{width:46%;aspect-ratio:1;border-radius:50%;background:var(--sol) center/cover;display:grid;place-items:center;font-size:58px;font-weight:900}
+.arm{position:absolute;right:-6%;top:-3%;width:13px;height:58%;border-radius:8px;background:#fff;transform-origin:50% 6%;transform:rotate(4deg);transition:transform .4s}.arm.on{transform:rotate(24deg)}
+.bar{height:12px;border-radius:9px;background:#ffffff66;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ink)}
+#msg{min-height:52px;margin:12px 0;text-align:center}
+#opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+button{font:inherit;color:inherit;border:0;border-radius:16px;background:#fff;padding:13px 16px;min-height:52px;cursor:pointer}
+#opts button{text-align:left;min-height:78px;overflow-wrap:anywhere}#opts strong{display:block;font-weight:900;line-height:1.2}#opts small{font-size:14px}
+button:disabled{cursor:default}button:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+#opts .ok{background:#17c27b}#opts .no{background:var(--ink);color:#fff}#opts .dim{opacity:.55}
+.row{display:flex;gap:12px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+#main{background:var(--sol);font-weight:900;font-size:19px;padding-inline:28px}
+[hidden]{display:none!important}footer{margin-top:22px;text-align:center;font-size:14px}
+#who{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:0 0 12px}#who label{width:100%;text-align:center}
+input{font:inherit;font-size:18px;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;min-height:52px;width:min(100%,280px)}
+#inv{background:var(--sol);font-weight:900}
+#rank{margin-top:30px;background:#fff;border-radius:22px;padding:18px}#rank h2{margin:0 0 10px;font-size:24px;font-weight:900}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;background:#ffe3ed;padding:8px}.tabs [aria-pressed=true]{background:var(--ink);color:#fff}
+ol{list-style:none;margin:0;padding:0}li{padding:10px;border-radius:14px}li.me{background:var(--sol)}
+.l{display:flex;justify-content:space-between;gap:12px;font-weight:900}.l span:first-child{overflow-wrap:anywhere}.l span:last-child{white-space:nowrap}
+.s{height:10px;border-radius:9px;background:#ffd0e0;margin:6px 0;overflow:hidden}.s i{display:block;height:100%;background:var(--bg)}.me .s{background:#fff}li small{font-size:14px}
+@media(max-width:460px){#opts{grid-template-columns:minmax(0,1fr);gap:9px}#opts button{min-height:60px;padding:9px 16px}.deck{width:190px;margin-top:16px}#label{font-size:40px}}
+@media(prefers-reduced-motion:reduce){#disc.on{animation:none}.arm{transition:none}}
+</style></head><body><main>
+<header><h1>Adivina la canción</h1><span><span id="round">10 rondas</span> · <b id="pts">0</b> puntos</span></header>
+<div class="deck"><div id="disc"><div id="label">?</div></div><div class="arm" id="arm"></div></div>
+<div class="bar"><i id="bar"></i></div>
+<p id="msg" aria-live="polite">Suenan 10 segundos de un éxito de 2026 y eliges cuál es. Cuanto antes aciertes, más puntos.</p>
+<div id="who" hidden><label for="nick">Elige un apodo para el ranking</label><input id="nick" maxlength="16" autocomplete="off" enterkeyhint="go"></div>
+<div id="opts"></div>
+<div class="row"><button id="again" hidden>Escuchar otra vez</button><button id="main">Empezar</button></div>
+<section id="rank"><h2>Ranking</h2><div class="tabs"><button id="tm" aria-pressed="true">Mejor partida</button><button id="tp" aria-pressed="false">Primera partida</button></div><ol id="list"><li>Cargando…</li></ol>
+<div class="row"><button id="inv">Invitar amigos</button></div></section>
+<footer>Tu récord: <b id="best">0</b> puntos. Fragmentos oficiales de Deezer. El ranking guarda tu apodo y tus partidas; no pongas tu nombre completo.</footer>
+</main><script>{
+// Cada canción: [número en Deezer, título, artistas]
+const SONGS=[
+[3981853831, "LA GRACIOSA", "Quevedo, Elvis Crespo"],
+[3981853771, "AL GOLPITO", "Quevedo, Nueva Línea"],
+[3843020331, "NI BORRACHO", "Quevedo"],
+[4208859922, "BbY WOW", "KAROL G, Judeline, rusowsky"],
+[4337962072, "RETRICA", "Lucho RK"],
+[4276560062, "AGUA", "Maluma, Shakira"],
+[4336336952, "La Falda", "Judeline"],
+[4052755441, "pa ti toa \u003c3", "Ana Mena, Lola Indigo"],
+[4350426792, "COMO FUERA", "Manuel Turizo, J. Balvin"],
+[4370238241, "BOTZ", "Daddy Yankee"],
+[4015341011, "Dai Dai", "Shakira, Burna Boy"],
+[4245657411, "El Árbol", "Camilo"],
+[3855544251, "dime dónde estás", "Alvaro De Luna"],
+[4022603891, "EL BACHATÓN DE LA L", "Lola Indigo, Lucho RK"],
+[4363070381, "Te Imagino", "Myke Towers"],
+[4169846412, "Así", "Abraham Mateo, Maria Becerra, Big One"],
+[4168672392, "REINA (KRIMINAL)", "Kapo"],
+[4001032461, "YAPAQUE", "Farruko, Greeicy, Steve Aoki"],
+[4345876532, "Borracho Otra Vez", "Lasso, Ana Mena"],
+[3871739701, "ALGO TÚ", "Shakira, Beele"],
+[4372776271, "BODYPAINTING", "Emilia"],
+[3957612011, "TUS INICIALES", "Lola Indigo, Lía Kali, Queralt Lahoz"],
+[4002318981, "QUIÉN TE VE", "rels b"],
+[3713517492, "Cabeza de ratón", "Leire Martinez"],
+[3725958682, "Por un Pendejo no se llora", "Manuel Turizo"],
+[3811817182, "Es tan fácil", "Chanel"],
+[3843643651, "Algo de mí", "Pablo Alborán"],
+[3988307861, "La mitad de la mitad", "La La Love You"],
+[3760698382, "Me acuerdo de ti", "Nil Moliner"],
+[3790398432, "Amor Infinito", "Siloé"],
+[3948498971, "En Unos Años", "Depol"],
+[4304812422, "Me Mata", "Morat"],
+[4128455591, "TIRAMISÚ", "Vicco"],
+[4279292732, "Casi Siempre", "Pablo López, Lola Indigo"],
+[4121491541, "PARA QUÉ", "Blas Cantó"],
+[4104896651, "Todo de mí", "Marta Santos"],
+[4296097822, "Ya No Me Acuerdo De Ti", "Antoñito Molina"],
+[4276283982, "La Nieve", "Guitarricadelafuente"],
+[4350898292, "Bicho raro", "Estopa"],
+[3821590071, "Primer Amor", "Malu"],
+[3879794711, "Te Daré", "Bad Gyal"],
+[3879794691, "Más Cara", "Bad Gyal"],
+[3773003372, "CAMBIARÉ", "Luis Fonsi, Feid"],
+[3948851331, "Choka Choka", "Anitta, Shakira"],
+[3890897141, "Las Muñequitas", "Mr. Plata, El Americano 4KT"],
+[3962618831, "TOPURIA", "Maikel Delacalle, JC Reyes, Almighty"],
+[3953211381, "Celos", "Naiara"],
+[4323366682, "Jukiar", "Clarent, Quevedo"],
+[4305139892, "Volveré", "Ovy On The Drums, Manuel Turizo"],
+[4426893671, "Tremendo Desastre", "Myke Towers, Rauw Alejandro"],
+[3840588471, "Golfista", "CAMIN, Rvfv"],
+[4323238062, "Gilipollas", "Hombres G"],
+[3839593981, "LAPSUS", "Ultraligera"],
+[3772445212, "Una vida sin ti", "Despistaos"],
+[4295675872, "Dama y Vagabundo", "Envido6"],
+[4323279162, "Vuelve", "Anuel AA"],
+[4336396762, "Dame Hombro", "Bulin 47, Kevin Wai, Breyco En Producidera"],
+[4022603661, "rabia bien puesta", "Naiara"],
+[4081735311, "Una casa en el Teide", "Gara Durán, Barry B"],
+[4045817471, "hate that i made you love me", "Ariana Grande"],
+[3763842212, "I Just Might", "Bruno Mars"],
+[3889748961, "Jamaican (Bam Bam)", "HUGEL, SOLTO (FR)"],
+[3907717481, "SWIM", "BTS"],
+[3951817191, "RUNWAY", "Lady Gaga, Doechii"],
+[3965376601, "drop dead", "Olivia Rodrigo"],
+[4292937612, "Bass Persuades", "Miley Cyrus"],
+[3818963601, "Dracula (with JENNIE)", "Tame Impala, JENNIE"],
+[4209416002, "Stop The Wedding!", "Ashe"],
+[3931143901, "Mr. Know It All", "Teddy Swims"]
+];
+const API='https://gfzcvcqzpiudctiuyomy.supabase.co/rest/v1/rpc/',KEY='sb_publishable_Z9zzGZv2XRS1vGD8PxIjnA_Ba1TWq20';
+const rpc=async(f,b={})=>{const r=await fetch(API+f,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(b),signal:AbortSignal.timeout?.(10000)});
+ const t=await r.text(),d=t?JSON.parse(t):null;if(!r.ok)throw Error(d?.message||'ERROR');return d};
+const mem=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('adivina-'+k));v===null?localStorage.removeItem('adivina-'+k):localStorage.setItem('adivina-'+k,JSON.stringify(v))}catch{return null}};
+let yo=mem('yo'),match=null,rows=[],by='mejor';
+const $=i=>document.getElementById(i),CLIP=10,ROUNDS=10,au=new Audio();au.preload='auto';
+const mix=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let queue=[],cur,next,n=0,pts=0,hits=0,answered=true,from=0,first=true,raf,best=0,busy=false;
+try{best=+localStorage.getItem('adivina-best')||0}catch{}$('best').textContent=best;
+let id=0;const ask=s=>new Promise((ok,ko)=>{const f='dz'+id++,e=document.createElement('script'),t=setTimeout(()=>done(ko),9000);
+ const done=(g,v)=>{clearTimeout(t);window[f]=()=>{};e.remove();g(v)};
+ window[f]=d=>d&&d.preview?done(ok,{s,url:d.preview,img:d.album?.cover_medium}):done(ko);
+ e.onerror=()=>done(ko);e.src=`https://api.deezer.com/track/${s[0]}?output=jsonp&callback=${f}`;document.head.append(e)});
+// Busca la siguiente canción que tenga fragmento disponible
+const load=async()=>{for(let i=0;i<4&&queue.length;i++){try{return await ask(queue.pop())}catch{}}return null};
+const spin=o=>{$('disc').classList.toggle('on',o);$('arm').classList.toggle('on',o)};
+const stop=()=>{cancelAnimationFrame(raf);au.pause();spin(false)};
+const tick=()=>{const t=Math.max(0,au.currentTime-from);$('bar').style.width=Math.min(100,t/CLIP*100)+'%';
+ if(t>=CLIP||au.ended){stop();first=false;return}raf=requestAnimationFrame(tick)};
+const hear=async()=>{cancelAnimationFrame(raf);try{au.currentTime=from;await au.play();spin(true);if(!answered)$('msg').textContent='¿Cuál es?';tick()}
+ catch(e){if(e.name==='AbortError')return;spin(false);$('msg').textContent='No ha empezado a sonar. Pulsa «Escuchar otra vez».'}};
+const fail=()=>{busy=false;$('msg').textContent='No consigo cargar la música. Comprueba que tienes internet. Si has abierto el enlace dentro de otra app, ábrelo en el navegador.';$('main').textContent='Reintentar';$('main').hidden=false;n=0};
+let warm=0;const prep=()=>{queue=mix(SONGS);next=load();warm=Date.now()};
+const round=async()=>{if(busy)return;busy=true;$('main').hidden=true;stop();
+ if(n===0){pts=hits=0;$('pts').textContent=0;if(!next||Date.now()-warm>6e5)prep();match=rpc('adivina_empezar',{p_id:yo.id,p_secreto:yo.secreto}).catch(()=>null)}
+ if(!next){$('opts').innerHTML='';$('msg').textContent='Poniendo el disco…';next=load()}
+ const got=await next;next=null;if(!got)return fail();
+ cur=got;n++;answered=false;first=true;from=0;$('round').textContent=`Ronda ${n} de ${ROUNDS}`;$('bar').style.width=0;
+ $('label').style.backgroundImage='';$('label').textContent='?';
+ const opts=mix([cur.s,...mix(SONGS.filter(s=>s!==cur.s&&s[2]!==cur.s[2])).slice(0,3)]);
+ $('opts').replaceChildren(...opts.map(s=>{const b=document.createElement('button'),t=document.createElement('strong'),a=document.createElement('small');t.textContent=s[1];a.textContent=s[2];b.append(t,a);b.onclick=()=>pick(s,b);b.s=s;return b}));
+ $('again').hidden=false;au.src=cur.url;busy=false;
+ au.onloadedmetadata=()=>{};hear();if(n<ROUNDS)next=load()};
+const pick=(s,b)=>{if(answered)return;answered=true;const ok=s===cur.s,t=first?Math.max(0,au.currentTime-from):CLIP,p=ok?Math.round(100-50*Math.min(1,t/CLIP)):0;
+ if(ok){hits++;pts+=p}$('pts').textContent=pts;
+ for(const o of $('opts').children){o.disabled=true;o.classList.add(o.s===cur.s?'ok':o===b?'no':'dim')}
+ if(cur.img){$('label').style.backgroundImage=`url("${cur.img}")`;$('label').textContent=''}
+ $('msg').textContent=ok?`¡Correcto! +${p} puntos.`:`Era «${cur.s[1]}», de ${cur.s[2]}.`;
+ $('main').textContent=n<ROUNDS?'Siguiente':'Ver resultado';$('main').hidden=false;$('main').focus({preventScroll:true})};
+const finish=()=>{save({puntos:pts,aciertos:hits,partida:match});stop();const r=pts>best;if(r){best=pts;try{localStorage.setItem('adivina-best',best)}catch{}$('best').textContent=best}
+ $('opts').innerHTML='';$('again').hidden=true;$('bar').style.width=0;$('round').textContent='Fin';
+ $('msg').textContent=`${hits} de ${ROUNDS} aciertos y ${pts} puntos. ${r?'¡Nuevo récord!':hits>7?'Tienes el oído fino.':hits>4?'Nada mal.':'A escuchar más la radio.'}`;
+ $('main').textContent='Jugar otra vez';n=0;cur=null;prep()};
+// Guarda la partida; si no hay conexión, queda pendiente y se reintenta
+const save=async g=>{let p=await g.partida;const pend=mem('pend')||[];pend.push({...g,partida:p});mem('pend',pend);await flush()};
+let sending=false;const flush=async()=>{if(!yo||sending)return;sending=true;let bad=false;
+ for(let q=mem('pend')||[];q.length;q=mem('pend')||[]){const g=q[0],a={p_id:yo.id,p_secreto:yo.secreto};
+  try{if(!g.partida){g.partida=await rpc('adivina_empezar',a);q[0]=g;mem('pend',q)}
+   await rpc('adivina_terminar',{...a,p_partida:g.partida,p_puntos:g.puntos,p_aciertos:g.aciertos})}
+  catch(e){if(!/NO_VALIDA/.test(e.message)){bad=true;break}}
+  const z=mem('pend')||[];z.shift();mem('pend',z.length?z:null)}
+ sending=false;await ranking(bad?'Tu partida aún no se ha guardado: se enviará cuando vuelvas a abrir el juego con internet.':'')};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const draw=note=>{const o=[...rows].sort((a,b)=>(b[by]??-1)-(a[by]??-1)||a.partidas-b.partidas);
+ $('list').replaceChildren(...o.map((r,i)=>{const li=el('li',yo&&r.nombre===yo.nombre?'me':''),l=el('div','l'),s=el('div','s'),f=el('i'),v=r[by],k=r.partidas-1;
+  l.append(el('span','',`${i+1}. ${r.nombre}`),el('span','',v==null?'sin terminar':`${v} puntos`));f.style.width=(v||0)/10+'%';s.append(f);
+  li.append(l,s,el('small','',k?`Ha jugado ${r.partidas} veces: ha repetido ${k} ${k===1?'vez':'veces'}`:'Ha jugado 1 vez, sin repetir'));return li}));
+ if(!o.length)$('list').append(el('li','','Todavía no ha jugado nadie. ¡Estrénalo!'));if(note)$('list').prepend(el('li','',note))};
+const ranking=async note=>{try{rows=await rpc('adivina_ranking');draw(note)}catch{if(rows.length)draw(note);else $('list').replaceChildren(el('li','',note||'No se puede cargar el ranking ahora.'))}};
+const tab=k=>{by=k;$('tm').setAttribute('aria-pressed',k==='mejor');$('tp').setAttribute('aria-pressed',k==='primera');draw()};
+$('tm').onclick=()=>tab('mejor');$('tp').onclick=()=>tab('primera');
+$('inv').onclick=async()=>{const d={title:'Adivina la canción',text:'¿Cuántas canciones de 2026 adivinas? A ver si me ganas:',url:location.href.split('#')[0]};
+ try{if(navigator.share)return await navigator.share(d);await navigator.clipboard.writeText(d.text+' '+d.url);$('inv').textContent='Enlace copiado'}catch(e){if(e.name!=='AbortError')$('inv').textContent=d.url}};
+const enter=async()=>{const v=$('nick').value.trim();if(v.length<2){$('msg').textContent='El apodo necesita al menos 2 letras.';return $('nick').focus()}
+ $('main').disabled=true;try{yo=await rpc('adivina_entrar',{p_nombre:v});mem('yo',yo);$('who').hidden=true;$('main').textContent='Empezar';$('msg').textContent=`¡Hola, ${yo.nombre}! Sube el volumen y pulsa Empezar.`}
+ catch(e){$('msg').textContent=/OCUPADO/.test(e.message)?'Ese apodo ya está cogido. Prueba con otro.':/LLENO/.test(e.message)?'El ranking está lleno.':'No hay conexión con el ranking. Inténtalo otra vez.'}
+ $('main').disabled=false};
+if(!yo){$('who').hidden=false;$('main').textContent='Entrar'}
+$('nick').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')enter()};
+prep();mem('pend')?flush():ranking();
+$('main').onclick=()=>!yo?enter():n>=ROUNDS?finish():round();$('again').onclick=hear;
+addEventListener('keydown',e=>{const b=$('opts').children[e.key-1];if(b&&!e.repeat)b.click()});
+}</script></body></html>
